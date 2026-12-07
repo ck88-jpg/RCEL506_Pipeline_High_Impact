@@ -76,9 +76,6 @@ if "drafts" not in st.session_state:
 state = st.session_state
 
 
-def mode_for(case_id):
-    default = REPLAY if case_id in case_catalog else ASSET_ONLY
-    return state["case_modes"].get(case_id, default)
 
 
 SIMULATED_INCIDENT_FIELDS = {"IYEAR", "ITEM_INVOLVED", "RELEASE_TYPE"}
