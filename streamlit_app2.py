@@ -49,7 +49,9 @@ def load_bundle():
 
 @st.cache_data
 def load_cases():
-    return json.loads((HERE / "demo_cases.json").read_text(encoding="utf-8"))
+    return json.loads(
+        (HERE / "demo_cases.json").read_text(encoding="utf-8")
+    )
 
 
 bundle = load_bundle()
