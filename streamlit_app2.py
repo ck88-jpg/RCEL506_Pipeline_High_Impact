@@ -41,6 +41,7 @@ LABELS = {
     "MOP_PSIG": "Maximum operating pressure (psig)",
 }
 
+YEAR_FIELDS = {"IYEAR", "INSTALLATION_YEAR", "MANUFACTURED_YEAR"}
 
 @st.cache_resource
 def load_bundle():
@@ -284,17 +285,21 @@ with form_col:
         key = f"_field:{case_id}:{mode}:{revision}:{name}"
         if key not in state:
             value = draft[name]
-            state[key] = (
-                float(value) if field["kind"] == "number" and value is not None
-                else value
-            )
+            if field["kind"] == "number" and value is not None:
+                value = int(value) if name in YEAR_FIELDS else float(value)
+            state[key] = value
 
         label = LABELS.get(name, name.replace("_", " ").capitalize())
         callback = dict(
             key=key, on_change=save_field, args=(case_id, mode, name, key),
         )
         if field["kind"] == "number":
-            st.number_input(label, value=None, step=1.0, **callback)
+            st.number_input(
+            label,
+            value=None,
+            step=1 if name in YEAR_FIELDS else 1.0,
+            **callback,
+        )
         else:
             st.selectbox(
                 label, field.get("options", [False, True]),
