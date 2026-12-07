@@ -15,6 +15,10 @@ ASSET_ONLY = "Asset-only"
 ACTIVE = "Active incident"
 REPLAY = "Historical replay"
 
+def mode_for(case_id):
+    default = cases[case_id].get("default_mode", ASSET_ONLY)
+    return state["case_modes"].get(case_id, default)
+    
 MODE_COLORS = {
     ASSET_ONLY: [214, 155, 18],
     ACTIVE: [200, 55, 51],
@@ -70,15 +74,23 @@ def mode_for(case_id):
     return state["case_modes"].get(case_id, default)
 
 
+SIMULATED_INCIDENT_FIELDS = {"IYEAR", "ITEM_INVOLVED", "RELEASE_TYPE"}
+
 def preset_for(case_id, mode):
     inputs = cases[case_id]["inputs"]
+    visible_fields = ASSET_FIELDS
+
+    if mode == ACTIVE:
+        visible_fields = ASSET_FIELDS | SIMULATED_INCIDENT_FIELDS
+
     return {
-        field["name"]: inputs.get(field["name"])
-        if mode == REPLAY or field["name"] in ASSET_FIELDS
-        else None
+        field["name"]: (
+            inputs.get(field["name"])
+            if mode == REPLAY or field["name"] in visible_fields
+            else None
+        )
         for field in fields
     }
-
 
 def draft_for(case_id, mode):
     key = (case_id, mode)
