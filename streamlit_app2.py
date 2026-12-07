@@ -56,25 +56,25 @@ def load_cases():
 
 
 bundle = load_bundle()
-case_catalog = load_cases()
-from collections import Counter
+demo_id = st.query_params.get("demo")
+demo_catalog = load_cases() if demo_id else {}
+demo_enabled = demo_id in demo_catalog
 
-st.write(dict(Counter(
-    case.get("default_mode", "MISSING") for case in case_catalog.values()
-)))
+case_catalog = demo_catalog if demo_enabled else {}
 cases = {"manual": {"name": "Manual entry", "inputs": {}}, **case_catalog}
 fields = bundle["fields"]
 cutoff = bundle["cutoff"]
 
-if "drafts" not in st.session_state:
-    st.session_state["drafts"] = {}
-    st.session_state["case_modes"] = {}
-    st.session_state["draft_versions"] = {}
-
-    demo = st.query_params.get("demo")
-    st.session_state["selected_case"] = demo if demo in case_catalog else "manual"
-
 state = st.session_state
+scope = f"demo:{demo_id}" if demo_enabled else "normal"
+
+if "drafts" not in state or state.get("app_scope") != scope:
+    state["app_scope"] = scope
+    state["drafts"] = {}
+    state["case_modes"] = {}
+    state["draft_versions"] = {}
+    state["last_map_pick"] = None
+    state["selected_case"] = demo_id if demo_enabled else "manual"
 
 
 
@@ -147,36 +147,105 @@ def score_record(record):
 st.title("Pipeline Incident Triage")
 st.caption("Target outcome: reported property cost above $500,000")
 
-map_col, form_col = st.columns([3, 2], gap="large")
+if demo_enabled:
+    map_col, form_col = st.columns([3, 2], gap="large")
 
-with map_col:
-    st.subheader("Incident map")
+    with map_col:
+        st.subheader("Incident map")
+        points, paths = [], []
 
-    points, paths = [], []
+        for case_id, case in case_catalog.items():
+            mode = mode_for(case_id)
+            score = score_record(draft_for(case_id, mode))
+            color = (
+                [128, 128, 128, 100]
+                if score is None
+                else MODE_COLORS[mode] + [round(75 + 180 * score)]
+            )
+            marker = {
+                "case_id": case_id,
+                "name": case["name"],
+                "mode": mode,
+                "score_label": (
+                    "Unscored" if score is None else f"{score * 100:.1f} / 100"
+                ),
+                "color": color,
+            }
 
-    for case_id, case in case_catalog.items():
-        mode = mode_for(case_id)
-        score = score_record(draft_for(case_id, mode))
-        color = (
-            [128, 128, 128, 100]
-            if score is None
-            else MODE_COLORS[mode] + [round(75 + 180 * score)]
+            if "path" in case:
+                paths.append({**marker, "path": case["path"]})
+            else:
+                points.append({
+                    **marker,
+                    "position": [case["longitude"], case["latitude"]],
+                })
+
+        layers = [
+            pdk.Layer(
+                "ScatterplotLayer",
+                points,
+                id="sites",
+                get_position="position",
+                get_fill_color="color",
+                radius_min_pixels=7,
+                radius_max_pixels=12,
+                pickable=True,
+                auto_highlight=True,
+            ),
+            pdk.Layer(
+                "PathLayer",
+                paths,
+                id="segments",
+                get_path="path",
+                get_color="color",
+                width_min_pixels=4,
+                pickable=True,
+                auto_highlight=True,
+            ),
+        ]
+
+        deck = pdk.Deck(
+            layers=layers,
+            initial_view_state=pdk.ViewState(latitude=39, longitude=-98, zoom=3),
+            map_style="light",
+            tooltip={"text": "{name}\n{mode}\nModel score: {score_label}"},
         )
-        marker = {
-            "case_id": case_id,
-            "name": case["name"],
-            "mode": mode,
-            "score_label": "Unscored" if score is None else f"{score * 100:.1f} / 100",
-            "color": color,
-        }
 
-        if "path" in case:
-            paths.append({**marker, "path": case["path"]})
-        else:
-            points.append({
-                **marker,
-                "position": [case["longitude"], case["latitude"]],
-            })
+        event = st.pydeck_chart(
+            deck,
+            key="case_map",
+            on_select="rerun",
+            selection_mode="single-object",
+            height=520,
+        )
+
+        picks = event.selection.objects
+        selected = picks.get("sites", []) or picks.get("segments", [])
+        picked_id = selected[0]["case_id"] if selected else None
+
+        if picked_id != state.get("last_map_pick"):
+            state["last_map_pick"] = picked_id
+            if picked_id in cases:
+                state["selected_case"] = picked_id
+
+        st.caption(
+            "Yellow: Asset-only · Red: Simulated active incident · "
+            "Blue: Historical replay"
+        )
+
+        choice = st.selectbox(
+            "Open a case",
+            list(cases),
+            index=None,
+            format_func=lambda case_id: cases[case_id]["name"],
+            key="case_picker",
+        )
+        if st.button("Open selected case", disabled=choice is None):
+            state["selected_case"] = choice
+            st.rerun()
+
+else:
+    form_col = st.container()
 
     layers = [
         pdk.Layer(
@@ -232,16 +301,20 @@ with form_col:
     st.subheader(cases[case_id]["name"])
 
     modes = [ASSET_ONLY, ACTIVE, REPLAY] if case_id in case_catalog else [ASSET_ONLY, ACTIVE]
-    mode_key = f"_mode:{case_id}"
+    mode_key = f"_mode:{scope}:{case_id}"
     if mode_key not in state:
         state[mode_key] = mode_for(case_id)
 
     mode = st.radio(
-        "Assessment mode", modes, key=mode_key,
-        horizontal=True, on_change=save_mode, args=(case_id, mode_key),
-    )
-    st.button(
-        "Reset to preset", on_click=reset_draft, args=(case_id, mode),
+        "Assessment mode",
+        modes,
+        key=mode_key,
+        horizontal=True,
+        format_func=lambda option: (
+            "Active incident" if option == ACTIVE and not demo_enabled else option
+        ),
+        on_change=save_mode,
+        args=(case_id, mode_key),
     )
 
     draft = draft_for(case_id, mode)
@@ -282,7 +355,7 @@ with form_col:
         if mode == ASSET_ONLY and name not in ASSET_FIELDS:
             continue
 
-        key = f"_field:{case_id}:{mode}:{revision}:{name}"
+        key = f"_field:{scope}:{case_id}:{mode}:{revision}:{name}"
         if key not in state:
             value = draft[name]
             if field["kind"] == "number" and value is not None:
