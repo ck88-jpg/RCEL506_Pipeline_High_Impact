@@ -11,6 +11,8 @@ https://rcel506pipelinehighimpact-bbyhmtsmkgvtndu6jwu9ib.streamlit.app/
 
 #Streamlit description:
 Live fillable form that uses the RF model from the V2 file to show the likelihood score of an event costing more than $500k dynamically as you fill the form. The form is ordered in feature importance order. 
+Demo mode: add ?demo=20260074  to the URL
+
 
 #Business Case:
 There are 2 primary business cases for the streamlit app. 
