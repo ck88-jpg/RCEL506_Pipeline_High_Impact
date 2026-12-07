@@ -56,6 +56,11 @@ def load_cases():
 
 bundle = load_bundle()
 case_catalog = load_cases()
+from collections import Counter
+
+st.write(dict(Counter(
+    case.get("default_mode", "MISSING") for case in case_catalog.values()
+)))
 cases = {"manual": {"name": "Manual entry", "inputs": {}}, **case_catalog}
 fields = bundle["fields"]
 cutoff = bundle["cutoff"]
