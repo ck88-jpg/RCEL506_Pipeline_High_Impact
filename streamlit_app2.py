@@ -12,7 +12,7 @@ st.set_page_config(page_title="Pipeline Incident Triage", layout="wide")
 HERE = Path(__file__).resolve().parent
 
 ASSET_ONLY = "Asset-only"
-ACTIVE = "Active incident"
+ACTIVE = "Simulated active incident"
 REPLAY = "Historical replay"
 
 def mode_for(case_id):
