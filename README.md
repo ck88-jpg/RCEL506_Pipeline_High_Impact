@@ -10,6 +10,10 @@ Model_V2_RF_and_XGB.ipnyb:
   
 OWLET Job Performance Eval - CJK.pdf:
   A performance eval for the Gemini Gem OWLET by CJ Kelley
+
+OWLET_perform_eval_dm221.pdf:
+  Individual OWLET AI job performance evaluation by Dauletkhan Meshitbayev, including GenAI metrics, strategic redirection, professional judgment, and final decision.
+  
   
 RAW_DATA.xlsx:
   The unfiltered data pull from PHMSA
